@@ -84,6 +84,19 @@ Get-OsQueryTableSample
 Invoke-OsQueryTableQuery -Query "SELECT pid, name, path FROM processes WHERE name LIKE 'pwsh%';"
 ```
 
+### Handling query failures
+
+A successful query with no matches returns no objects. A missing executable, failed connection, nonzero exit code or invalid JSON response produces a PowerShell error. Use `-ErrorAction Stop` to handle failures separately from empty results. Native diagnostics from successful queries appear on the warning stream. For remote queries, install `osqueryi` on the target and ensure it is in the remote session's PATH.
+
+```powershell
+try {
+    $rows = @(Invoke-OsQueryTableQuery -Query 'SELECT name FROM processes LIMIT 5' -ErrorAction Stop)
+    $rows.Count
+} catch {
+    Write-Warning $_.Exception.Message
+}
+```
+
 ## 📋 Examples
 
 ### Get a hardware and OS summary
