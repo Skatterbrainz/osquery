@@ -9,6 +9,8 @@ function Get-OsQueryIPAddress {
 	.PARAMETER Limit
 	Specifies the maximum number of IP address records to return. Default is 0.
 
+	.PARAMETER TimeoutSec
+	Maximum execution time per osqueryi process in seconds. Defaults to 30.
 	.EXAMPLE
 	Get-OsQueryIPAddress
 
@@ -23,8 +25,9 @@ function Get-OsQueryIPAddress {
 
 	[CmdletBinding()]
 	param (
-		[parameter(Mandatory=$false)][int]$Limit = 0,
-		[parameter(Mandatory=$false)][string]$ComputerName
+		[parameter(Mandatory=$false)][ValidateRange(0,2147483647)][int]$Limit = 0,
+		[parameter(Mandatory=$false)][string]$ComputerName,
+		[ValidateRange(1,2147483)][int]$TimeoutSec = 30
 	)
 
 	$tablename = "interface_addresses"
@@ -37,5 +40,5 @@ function Get-OsQueryIPAddress {
 	Write-Verbose "query: $query"
 	$invokeParams = @{ Query = $query }
 	if (![string]::IsNullOrEmpty($ComputerName)) { $invokeParams.ComputerName = $ComputerName }
-	Invoke-OsQueryTableQuery @invokeParams | Select-Object -Property *, @{Name = "tablename"; Expression = { $tablename }}
+	Invoke-OsQueryTableQuery -TimeoutSec $TimeoutSec @invokeParams | Select-Object -Property *, @{Name = "tablename"; Expression = { $tablename }}
 }

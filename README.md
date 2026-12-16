@@ -84,6 +84,20 @@ Get-OsQueryTableSample
 Invoke-OsQueryTableQuery -Query "SELECT pid, name, path FROM processes WHERE name LIKE 'pwsh%';"
 ```
 
+### Query limits and timeouts
+
+```powershell
+Get-OsQueryDisk -Limit 10 -TimeoutSec 15
+Invoke-OsQueryTableQuery -TableName processes -Limit 25 -TimeoutSec 10
+Invoke-OsQueryTableQuery -Query 'SELECT name FROM processes ORDER BY name' -Limit 5 -TimeoutSec 10 -ErrorAction Stop
+```
+
+Each native query has a 30-second timeout by default. Set `-TimeoutSec` to a positive whole number of seconds. On timeout the module stops the process, discards partial results and reports a PowerShell error. The timer applies separately to each native invocation. It excludes remote connection setup. Use PowerShell 7 or later on the execution host.
+
+For `Invoke-OsQueryTableQuery`, a positive `-Limit` applies an outer SQL limit to a single SELECT or WITH statement. Existing ordering and smaller limits are preserved. Omit the parameter or use zero to leave SQL unchanged. A row cap does not bound the size of individual rows or the work needed to sort them.
+
+Inventory limits apply per query unless a wrapper specifies otherwise. Installed packages share one limit across sources. Table samples default to 10 rows per table. Docker images and containers have separate limits.
+
 ### Handling query failures
 
 A successful query with no matches returns no objects. A missing executable, failed connection, nonzero exit code or invalid JSON response produces a PowerShell error. Use `-ErrorAction Stop` to handle failures separately from empty results. Native diagnostics from successful queries appear on the warning stream. For remote queries, install `osqueryi` on the target and ensure it is in the remote session's PATH.

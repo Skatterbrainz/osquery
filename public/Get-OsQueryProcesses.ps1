@@ -10,6 +10,8 @@ function Get-OsQueryProcesses {
 		Maximum number of records to return. Default is 0 (all).
 	.PARAMETER ComputerName
 		Remote computer to query. If not provided, queries locally.
+	.PARAMETER TimeoutSec
+	Maximum execution time per osqueryi process in seconds. Defaults to 30.
 	.EXAMPLE
 		Get-OsQueryProcesses
 
@@ -22,8 +24,9 @@ function Get-OsQueryProcesses {
 	[CmdletBinding()]
 	param (
 		[parameter(Mandatory=$false)][string]$Name,
-		[parameter(Mandatory=$false)][int]$Limit = 0,
-		[parameter(Mandatory=$false)][string]$ComputerName
+		[parameter(Mandatory=$false)][ValidateRange(0,2147483647)][int]$Limit = 0,
+		[parameter(Mandatory=$false)][string]$ComputerName,
+		[ValidateRange(1,2147483)][int]$TimeoutSec = 30
 	)
 	$tablename = 'processes'
 	if (-not [string]::IsNullOrEmpty($Name)) {
@@ -36,5 +39,5 @@ function Get-OsQueryProcesses {
 	Write-Verbose "query: $query"
 	$invokeParams = @{ Query = $query }
 	if (![string]::IsNullOrEmpty($ComputerName)) { $invokeParams.ComputerName = $ComputerName }
-	Invoke-OsQueryTableQuery @invokeParams | Select-Object -Property *, @{Name = 'tablename'; Expression = { $tablename }}
+	Invoke-OsQueryTableQuery -TimeoutSec $TimeoutSec @invokeParams | Select-Object -Property *, @{Name = 'tablename'; Expression = { $tablename }}
 }

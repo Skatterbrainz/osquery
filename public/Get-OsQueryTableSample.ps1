@@ -15,6 +15,8 @@ function Get-OsQueryTableSample {
 	.PARAMETER Json
 	Switch to output the results in JSON format.
 
+	.PARAMETER TimeoutSec
+	Maximum execution time per osqueryi process in seconds. Defaults to 30.
 	.EXAMPLE
 	Get-OsQueryTableSample -TableName "processes"
 
@@ -37,10 +39,11 @@ function Get-OsQueryTableSample {
 	[CmdletBinding()]
 	param (
 		[Parameter(Mandatory = $false)][string]$TableName,
-		[Parameter(Mandatory = $false)][int]$Limit = 10,
-		[Parameter(Mandatory = $false)][switch]$Json
+		[Parameter(Mandatory = $false)][ValidateRange(0,2147483647)][int]$Limit = 10,
+		[Parameter(Mandatory = $false)][switch]$Json,
+		[ValidateRange(1,2147483)][int]$TimeoutSec = 30
 	)
-	$tables = Get-OsQuerySchema
+	$tables = Get-OsQuerySchema -TimeoutSec $TimeoutSec
 	if ($tables.Count -eq 0) {
 		Write-Error "No osquery tables found. Ensure osquery is installed and accessible."
 		return
@@ -68,9 +71,9 @@ function Get-OsQueryTableSample {
 		$query = "SELECT * FROM $($table.name) LIMIT $Limit;"
 		Write-Output $query
 		if ($Json.IsPresent) {
-			Invoke-OsQueryTableQuery -Query $query | Select-Object -Property *, @{Name = "tablename"; Expression = { $table.name }} | ConvertTo-Json
+			Invoke-OsQueryTableQuery -TimeoutSec $TimeoutSec -Query $query | Select-Object -Property *, @{Name = "tablename"; Expression = { $table.name }} | ConvertTo-Json
 		} else {
-			Invoke-OsQueryTableQuery -Query $query | Select-Object -Property *, @{Name = "tablename"; Expression = { $table.name }}
+			Invoke-OsQueryTableQuery -TimeoutSec $TimeoutSec -Query $query | Select-Object -Property *, @{Name = "tablename"; Expression = { $table.name }}
 		}
 	} else {
 		Write-Error "No table selected."

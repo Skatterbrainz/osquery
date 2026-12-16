@@ -11,6 +11,8 @@ function Get-OsQueryInstalledPackages {
 		Default is 0 (all).
 	.PARAMETER ComputerName
 		Remote computer to query. If not provided, queries locally.
+	.PARAMETER TimeoutSec
+	Maximum execution time per osqueryi process in seconds. Defaults to 30.
 	.EXAMPLE
 		Get-OsQueryInstalledPackages
 
@@ -31,8 +33,9 @@ function Get-OsQueryInstalledPackages {
 	#>
 	[CmdletBinding()]
 	param (
-		[parameter(Mandatory=$false)][int]$Limit = 0,
-		[parameter(Mandatory=$false)][string]$ComputerName
+		[parameter(Mandatory=$false)][ValidateRange(0,2147483647)][int]$Limit = 0,
+		[parameter(Mandatory=$false)][string]$ComputerName,
+		[ValidateRange(1,2147483)][int]$TimeoutSec = 30
 	)
 	$packageTables = @(
 		'deb_packages',
@@ -47,7 +50,7 @@ function Get-OsQueryInstalledPackages {
 	$invokeParams = @{ Query = $registryQuery }
 	if (![string]::IsNullOrEmpty($ComputerName)) { $invokeParams.ComputerName = $ComputerName }
 	$availableTables = @(
-		Invoke-OsQueryTableQuery @invokeParams |
+		Invoke-OsQueryTableQuery -TimeoutSec $TimeoutSec @invokeParams |
 			ForEach-Object { $_.name } |
 			Where-Object { -not [string]::IsNullOrEmpty($_) } |
 			Sort-Object -Unique
@@ -63,7 +66,7 @@ function Get-OsQueryInstalledPackages {
 		$currentInvokeParams = @{ Query = $query }
 		if (![string]::IsNullOrEmpty($ComputerName)) { $currentInvokeParams.ComputerName = $ComputerName }
 
-		$tableResults = @(Invoke-OsQueryTableQuery @currentInvokeParams)
+		$tableResults = @(Invoke-OsQueryTableQuery -TimeoutSec $TimeoutSec @currentInvokeParams)
 		if ($Limit -gt 0) { $remaining -= $tableResults.Count }
 		$tableResults
 	}
