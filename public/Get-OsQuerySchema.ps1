@@ -26,16 +26,5 @@ function Get-OsQuerySchema {
 		[parameter(Mandatory=$false)][string]$ComputerName
 	)
 	$query = "SELECT name FROM osquery_registry WHERE registry='$Type';"
-	Write-Verbose "query: $query"
-	$params = @{
-		ScriptBlock  = {
-			param($t, $bin, $query)
-			& $bin --json $query
-		}
-		ArgumentList = $Type, (Get-OsQueryBinaryPath), $query
-	}
-	if (![string]::IsNullOrEmpty($ComputerName)) {
-		$params.ComputerName = $ComputerName
-	}
-	Invoke-Command @params | ConvertFrom-Json
+	Invoke-OsQueryTableQuery -Query $query -ComputerName $ComputerName
 }
