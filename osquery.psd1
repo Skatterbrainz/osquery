@@ -5,7 +5,7 @@
 
 @{
 	RootModule = 'osquery.psm1'
-	ModuleVersion     = '2.2.0'
+	ModuleVersion     = '2.2.1'
 	# CompatiblePSEditions = @()
 	GUID              = 'db1ebc51-18f4-4257-b8de-37092fdbe2c3'
 	Author            = 'David Stein'
