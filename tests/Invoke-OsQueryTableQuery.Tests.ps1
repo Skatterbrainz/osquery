@@ -26,12 +26,12 @@ Describe 'Invoke-OsQueryTableQuery' {
         Mock Invoke-Command -ModuleName osquery {
             @{ ExitCode = 0; Json = '[{"id":1},{"id":2}]'; Diagnostics = 'partial data' }
         }
-        $rows = @(Invoke-OsQueryTableQuery -ComputerName fixture -Table sample -WarningVariable notices -WarningAction SilentlyContinue)
+        $rows = @(Invoke-OsQueryTableQuery -ComputerName fixture -Table sample -TimeoutSec 7 -WarningVariable notices -WarningAction SilentlyContinue)
         $rows.Count | Should -Be 2
         $rows[1].id | Should -Be 2
         "$notices" | Should -Match 'partial data'
         Should -Invoke Invoke-Command -ModuleName osquery -ParameterFilter {
-            $ComputerName -eq 'fixture' -and $ArgumentList.Count -eq 1 -and $ArgumentList[0] -eq 'SELECT * FROM sample;'
+            $ComputerName -eq 'fixture' -and $ArgumentList.Count -eq 2 -and $ArgumentList[1] -eq 7 -and $ArgumentList[0] -eq 'SELECT * FROM sample;'
         }
     }
 
@@ -64,5 +64,47 @@ Describe 'Invoke-OsQueryTableQuery' {
         { Invoke-OsQueryTableQuery -Table osquery_nonexistent_test_table -ErrorAction Stop } | Should -Throw '*exit code*'
         @(Invoke-OsQueryTableQuery -Query 'SELECT 1 WHERE 0' -ErrorAction Stop).Count | Should -Be 0
         (Invoke-OsQueryTableQuery -Query 'SELECT 1 AS ok' -ErrorAction Stop).ok | Should -Be 1
+    }
+
+    It 'rejects invalid bounds and multiple bounded statements' {
+        { Invoke-OsQueryTableQuery -Table fixture -Limit -1 } | Should -Throw
+        { Invoke-OsQueryTableQuery -Table fixture -TimeoutSec 0 } | Should -Throw
+        { Invoke-OsQueryTableQuery -Query 'SELECT 1; SELECT 2' -Limit 1 -ErrorAction Stop } | Should -Throw '*single SELECT*'
+    }
+
+    It 'forwards limits and timeouts from inventory wrappers' {
+        Mock Invoke-OsQueryTableQuery -ModuleName osquery {}
+        Get-OsQueryDisk -Limit 3 -TimeoutSec 9
+        Should -Invoke Invoke-OsQueryTableQuery -ModuleName osquery -ParameterFilter { $Limit -eq 3 -and $TimeoutSec -eq 9 }
+    }
+
+    It 'honors ordering, quoted semicolons and existing limits' -Skip:(!(Get-Command osqueryi -CommandType Application -ErrorAction SilentlyContinue)) {
+        $sql = "SELECT 'a;b' AS label UNION ALL SELECT 'c' ORDER BY label DESC"
+        $rows = @(Invoke-OsQueryTableQuery -Query $sql -Limit 1 -ErrorAction Stop)
+        $rows.Count | Should -Be 1
+        $rows[0].label | Should -Be 'c'
+        @(Invoke-OsQueryTableQuery -Query "$sql LIMIT 1;" -Limit 5 -ErrorAction Stop).Count | Should -Be 1
+    }
+
+    It 'terminates a sleeping executable and discards partial output' -Skip:$IsWindows {
+        $oldPath = $env:PATH
+        $stub = Join-Path $TestDrive osqueryi
+        $pidFile = Join-Path $TestDrive 'child.pid'
+        @"
+#!/bin/sh
+echo `$`$ > "$pidFile"
+echo '[{"partial":1}]'
+exec /bin/sleep 20
+"@ | Set-Content $stub
+        chmod +x $stub
+        try {
+            $env:PATH = $TestDrive
+            $timer = [Diagnostics.Stopwatch]::StartNew()
+            { Invoke-OsQueryTableQuery -Table fixture -TimeoutSec 1 -ErrorAction Stop } | Should -Throw '*timed out*'
+            $timer.Elapsed.TotalSeconds | Should -BeLessThan 10
+            Get-Process -Id ([int](Get-Content $pidFile)) -ErrorAction SilentlyContinue | Should -BeNullOrEmpty
+        } finally {
+            $env:PATH = $oldPath
+        }
     }
 }

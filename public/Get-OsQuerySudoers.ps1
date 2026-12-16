@@ -6,6 +6,10 @@ function Get-OsQuerySudoers {
 		Queries the 'sudoers' table on Linux and macOS. Not supported on Windows.
 	.PARAMETER ComputerName
 		Remote computer to query. If not provided, queries locally.
+	.PARAMETER TimeoutSec
+	Maximum execution time per osqueryi process in seconds. Defaults to 30.
+	.PARAMETER Limit
+	Maximum rows per query. Zero adds no row limit.
 	.EXAMPLE
 		Get-OsQuerySudoers
 
@@ -17,7 +21,9 @@ function Get-OsQuerySudoers {
 	#>
 	[CmdletBinding()]
 	param (
-		[parameter(Mandatory=$false)][string]$ComputerName
+		[parameter(Mandatory=$false)][string]$ComputerName,
+		[ValidateRange(0,2147483647)][int]$Limit = 0,
+		[ValidateRange(1,2147483)][int]$TimeoutSec = 30
 	)
 	if ($IsWindows -and [string]::IsNullOrEmpty($ComputerName)) {
 		Write-Warning "The 'sudoers' table is not available on Windows."
@@ -35,5 +41,5 @@ function Get-OsQuerySudoers {
 	Write-Verbose "Executing query: $query"
 	$invokeParams = @{ Query = $query }
 	if (![string]::IsNullOrEmpty($ComputerName)) { $invokeParams.ComputerName = $ComputerName }
-	Invoke-OsQueryTableQuery @invokeParams | Select-Object -Property *, @{Name = 'tablename'; Expression = { $tablename }}
+	Invoke-OsQueryTableQuery -TimeoutSec $TimeoutSec -Limit $Limit @invokeParams | Select-Object -Property *, @{Name = 'tablename'; Expression = { $tablename }}
 }

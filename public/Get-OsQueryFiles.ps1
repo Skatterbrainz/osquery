@@ -10,6 +10,10 @@ function Get-OsQueryFiles {
 		The name of the remote computer to execute the query on. If not provided, the query will be executed locally.
 	.PARAMETER NoWarning
 		Switch to suppress the case sensitivity warning on Linux systems.
+	.PARAMETER TimeoutSec
+	Maximum execution time per osqueryi process in seconds. Defaults to 30.
+	.PARAMETER Limit
+	Maximum rows per query. Zero adds no row limit.
 	.EXAMPLE
 		Get-OsQueryFiles -Path "/etc/"
 		
@@ -26,7 +30,9 @@ function Get-OsQueryFiles {
 	param (
 		[parameter(Mandatory=$true)][string]$Path,
 		[parameter(Mandatory=$false)][string]$ComputerName,
-		[parameter(Mandatory=$false)][switch]$NoWarning
+		[parameter(Mandatory=$false)][switch]$NoWarning,
+		[ValidateRange(0,2147483647)][int]$Limit = 0,
+		[ValidateRange(1,2147483)][int]$TimeoutSec = 30
 	)
 	if ($IsLinux -and $Path.EndsWith('/') -eq $false) {
 		$Path += '/'
@@ -40,5 +46,5 @@ function Get-OsQueryFiles {
 	}
 	$query = "select filename,size from file where path like '$Path%' and filename != '.';"
 	Write-Verbose "query: $query"
-	Invoke-OsQueryTableQuery -Query $query -ComputerName $ComputerName
+	Invoke-OsQueryTableQuery -TimeoutSec $TimeoutSec -Limit $Limit -Query $query -ComputerName $ComputerName
 }
